@@ -28,12 +28,23 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      # Baseline for coverage-drop detection survives healthy runs in the Actions cache;
+      # the open incident, when there is one, stays the source of truth for what was already reported.
+      - uses: actions/cache/restore@v4
+        with:
+          path: state.json
+          key: watchdog-state-${{ github.run_id }}
+          restore-keys: watchdog-state-
       - name: Restore state from the open incident
         run: |
           set -euo pipefail
           gh issue list --repo "$GITHUB_REPOSITORY" --state open --search "in:title \"$TITLE\"" --json number,body --jq '.[0] // empty' > issue.json
           if [ -s issue.json ]; then
-            jq -r '.body' issue.json | sed -n 's/^<!-- state:\(.*\) -->$/\1/p' | tail -1 > state.json
+            jq -r '.body' issue.json | sed -n 's/^<!-- state:\(.*\) -->$/\1/p' | tail -1 > issue-state.json
+            [ -s issue-state.json ] && cp issue-state.json state.json
+          elif [ -s state.json ]; then
+            # No open incident: nothing is "already reported", keep only the baseline.
+            jq '.open=[]' state.json > s.json && mv s.json state.json
           fi
           [ -s state.json ] || rm -f state.json
       - name: Probe
@@ -48,6 +59,11 @@ jobs:
             jq -r '.categories | to_entries[] | "- \(.key): \(.value)"' report.json
             jq -r '.findings[] | "- [\(.severity)] \(.message)"' report.json
           } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/cache/save@v4
+        if: always() && hashFiles('state.json') != ''
+        with:
+          path: state.json
+          key: watchdog-state-${{ github.run_id }}
       - name: One notification per incident
         run: |
           set -euo pipefail
