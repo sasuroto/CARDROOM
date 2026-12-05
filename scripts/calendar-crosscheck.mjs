@@ -10,7 +10,7 @@ const localDay=v=>new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Tbilisi',year:
 const shiftDay=(day,n)=>new Date(Date.parse(day+'T12:00:00Z')+n*86400000).toISOString().slice(0,10);
 export const OPENLIGA={bundesliga:'bl1',bundesliga2:'bl2'};
 export const FOOTBALL_DATA={epl:'PL',ucl:'CL',championship:'ELC',laliga:'PD',seriea:'SA',ligue1:'FL1',eredivisie:'DED',primeira:'PPL'};
-const ALIAS={munchen:'munich',koln:'cologne',nurnberg:'nuremberg',monchengladbach:'gladbach',"m'gladbach":'gladbach',internazionale:'inter',sporting:'sporting',hertha:'hertha',athletic:'athletic',atletico:'atletico'};
+const ALIAS={utd:'united',barca:'barcelona',munchen:'munich',koln:'cologne',nurnberg:'nuremberg',monchengladbach:'gladbach',"m'gladbach":'gladbach',internazionale:'inter',sporting:'sporting',hertha:'hertha',athletic:'athletic',atletico:'atletico'};
 const NOISE=new Set(['fc','cf','sc','sv','ssc','ac','as','afc','rb','vfb','vfl','tsg','tsv','fsv','spvgg','sg','bsc','rc','ud','cd','sd','rcd','ca','club','de','del','la','le','los','und','the','calcio','football','futbol']);
 /** Accent-free team words without legal-form noise and numbers: "1. FC Köln" and "FC Cologne" both become ["cologne"]. */
 export function tokens(name){
@@ -41,7 +41,9 @@ export function compare(site,other,days,covered){
  for(const league of covered){
   const mine=site.filter(e=>e.league===league&&days.includes(localDay(e.date))),theirs=other.filter(o=>o.league===league),used=new Set();
   for(const e of mine){
-   const o=theirs.find(o=>samePair(e,o)&&!used.has(o));
+   // Exact pairing first. Otherwise the same league, the same kickoff and one club in the same slot is the same
+   // fixture under a short name the matcher does not know ("QPR", "Estrela" for Estrela da Amadora).
+   const o=theirs.find(o=>samePair(e,o)&&!used.has(o))||theirs.find(o=>!used.has(o)&&Math.abs(Date.parse(e.date)-Date.parse(o.date))<=5*60000&&(sameTeam(e.home,o.home)||sameTeam(e.away,o.away)));
    if(o){
     used.add(o);matched++;
     const diff=Math.abs(Date.parse(e.date)-Date.parse(o.date))/60000,label=`${league}: ${e.home} — ${e.away}`;
