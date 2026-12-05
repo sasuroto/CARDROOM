@@ -10,6 +10,11 @@ on:
   schedule:
     - cron: '17 * * * *'
   workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Только отчёт в журнале, без issue и без сохранения состояния'
+        type: boolean
+        default: false
 permissions:
   contents: read
   issues: write
@@ -51,20 +56,22 @@ jobs:
         id: probe
         run: |
           set -uo pipefail
-          PROBE_STATE=state.json node scripts/pipeline-probe.mjs > report.json
+          PROBE_STATE=state.json FOOTBALL_DATA_TOKEN="${{ secrets.FOOTBALL_DATA_TOKEN }}" node scripts/pipeline-probe.mjs > report.json
           echo "code=$?" >> "$GITHUB_OUTPUT"
-          jq '{checkedAt,http,categories,incidents}' report.json
+          jq '{checkedAt,http,categories,crosscheck,incidents}' report.json
+          jq -r '.findings[] | "[\(.severity)] \(.message)"' report.json
           {
             echo "### CARDROOM watchdog · $(jq -r .checkedAt report.json)"
             jq -r '.categories | to_entries[] | "- \(.key): \(.value)"' report.json
             jq -r '.findings[] | "- [\(.severity)] \(.message)"' report.json
           } >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/cache/save@v4
-        if: always() && hashFiles('state.json') != ''
+        if: always() && !inputs.dry_run && hashFiles('state.json') != ''
         with:
           path: state.json
           key: watchdog-state-${{ github.run_id }}
       - name: One notification per incident
+        if: ${{ !inputs.dry_run }}
         run: |
           set -euo pipefail
           number=$(jq -r '.number // empty' issue.json 2>/dev/null || true)

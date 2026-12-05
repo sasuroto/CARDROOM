@@ -109,8 +109,12 @@ export async function collect(base=SITE,now=Date.now(),fetcher=fetch){
 
 if(import.meta.url===`file://${process.argv[1]}`){
  const fs=await import('node:fs'),stateFile=process.env.PROBE_STATE||'',prev=stateFile&&fs.existsSync(stateFile)?JSON.parse(fs.readFileSync(stateFile,'utf8')):null;
- const now=Date.now(),snap=await collect(process.env.CARDROOM_URL||SITE,now),result=evaluate(snap,now,prev?.baseline),incidents=diffIncidents(prev?.open,result.findings);
- const report={checkedAt:new Date(now).toISOString(),today:snap.today,http:Object.fromEntries(Object.entries(snap.paths).map(([p,r])=>[p,r.status])),categories:result.categories,incidents,findings:result.findings};
+ const now=Date.now(),snap=await collect(process.env.CARDROOM_URL||SITE,now),result=evaluate(snap,now,prev?.baseline);
+ // Second-source calendar check. Its own failure is reported as "not cross-checked", never as agreement.
+ const {crosscheck}=await import('./calendar-crosscheck.mjs');let cross=null;
+ try{cross=await crosscheck(snap,now);result.findings.push(...cross.findings);result.categories.crosscheck=cross.findings.some(f=>f.severity==='critical')?'critical':cross.findings.length?'warning':cross.covered.length?'ok':'not-checked'}catch{result.categories.crosscheck='not-checked'}
+ const incidents=diffIncidents(prev?.open,result.findings);
+ const report={checkedAt:new Date(now).toISOString(),today:snap.today,http:Object.fromEntries(Object.entries(snap.paths).map(([p,r])=>[p,r.status])),categories:result.categories,crosscheck:cross&&{matched:cross.matched,covered:cross.covered,notCovered:cross.notCovered,failed:cross.failed,footballData:cross.footballData},incidents,findings:result.findings};
  if(stateFile)fs.writeFileSync(stateFile,JSON.stringify({open:incidents.current,baseline:{days:Object.fromEntries(Object.entries({...(prev?.baseline?.days||{}),...result.baseline.days}).filter(([d])=>d>=shiftDay(snap.today,-2)))},checkedAt:report.checkedAt}));
  console.log(JSON.stringify(report,null,1));
  process.exitCode=incidents.current.length?1:0;
