@@ -1,0 +1,42 @@
+# Hourly CARDROOM data refresh. Deterministic script, no model, no credentials: it calls the
+# site's own fixed GET handlers in sequence and respects each league's saved deadline.
+# Replaces the paused chat automation "Обновление CARDROOM" — never run both at once.
+# A stopped, unconfirmed or failed pass ends red, so the run history shows it; the separate
+# watchdog workflow notices when this one stops running at all.
+name: Data refresh
+on:
+  schedule:
+    - cron: '7 * * * *'
+  workflow_dispatch:
+  push:
+    branches: ['ops/pipeline-watchdog-20261205']
+    paths: ['scripts/refresh-pass.mjs', '.github/workflows/refresh.yml']
+permissions:
+  contents: read
+concurrency:
+  group: data-refresh
+  cancel-in-progress: false
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Refresh pass
+        run: |
+          set -uo pipefail
+          node scripts/refresh-pass.mjs > pass.json; code=$?
+          cat pass.json
+          {
+            echo "### Обновление CARDROOM · $(jq -r .startedAt pass.json)"
+            echo "- арбитры обновлены: $(jq -r '.referees.updated | join(", ")' pass.json)"
+            echo "- не подтверждено: $(jq -r '.referees.unconfirmed + .referees.failed | join(", ")' pass.json)"
+            echo "- ждут своего срока: $(jq -r '.referees.waiting | length' pass.json)"
+            echo "- сводки: $(jq -c .summary pass.json)"
+            echo "- календарь: $(jq -c .calendar pass.json)"
+            echo "- остановлено: $(jq -r '.stopped // "нет"' pass.json)"
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit $code
