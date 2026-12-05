@@ -68,3 +68,7 @@ const assert=require('node:assert');
  assert.strictEqual(s.paths['/api/matches?date=2026-12-05&league=all'].status,403);
  console.log('pipeline-probe: ok');
 })().catch(e=>{console.error(e);process.exit(1)});
+// Backup day follows the Tbilisi calendar: 21:00Z on the 5th is already the 6th.
+(async()=>{const {evaluate}=await import('../scripts/pipeline-probe.mjs');const now=Date.parse('2026-12-05T21:00:00Z');
+ const run=day=>evaluate({today:'2026-12-06',paths:{'/api/recovery':{status:200,body:{backup:{status:'verified',day}}}}},now).findings.map(f=>f.id);
+ require('node:assert').deepStrictEqual([run('2026-12-06'),run('2026-12-05')],[[],['backup:not-verified-today']]);})().catch(e=>{console.error(e);process.exit(1)});

@@ -83,13 +83,12 @@ export function evaluate(snap,now,prev=null){
   if(!last||now-last>2.5*H)add('scheduler:not-running','scheduler','critical',`Процесс обновления не запускался ${last?hours(now-last)+' ч':'ни разу'} (порог 2,5 ч при часовом расписании)`);
  }
  const rec=get('/api/recovery');
- if(rec.status===200&&rec.body?.backup&&(rec.body.backup.status!=='verified'||rec.body.backup.day!==localDayUTC(now)))add('backup:not-verified-today','backup','warning',`Резервная копия: ${rec.body.backup.status}, день ${rec.body.backup.day}`);
+ if(rec.status===200&&rec.body?.backup&&(rec.body.backup.status!=='verified'||rec.body.backup.day!==localDay(now)))add('backup:not-verified-today','backup','warning',`Резервная копия: ${rec.body.backup.status}, день ${rec.body.backup.day}`);
  const categories={};for(const c of ['access','schedule','results','referees','refstats','summary','scheduler','storage','backup'])categories[c]=findings.some(f=>f.category===c&&f.severity==='critical')?'critical':findings.some(f=>f.category===c)?'warning':'ok';
  // Not probed on purpose: each lineup read costs provider requests. Reported as unknown, never as healthy.
  categories.lineups='not-probed';categories.odds='no-source';
  return {findings,baseline,categories};
 }
-const localDayUTC=now=>new Date(now).toISOString().slice(0,10);
 
 /** One notification per incident: compare the open set with the previous run. */
 export function diffIncidents(previousIds,findings){
