@@ -56,8 +56,10 @@ jobs:
         id: probe
         run: |
           set -uo pipefail
-          PROBE_STATE=state.json FOOTBALL_DATA_TOKEN="${{ secrets.FOOTBALL_DATA_TOKEN }}" node scripts/pipeline-probe.mjs > report.json
-          echo "code=$?" >> "$GITHUB_OUTPUT"
+          PROBE_STATE=state.json FOOTBALL_DATA_TOKEN="${{ secrets.FOOTBALL_DATA_TOKEN }}" node scripts/pipeline-probe.mjs > report.json && code=0 || code=$?
+          # Exit 1 means "critical findings", which is the case the next step must report: do not stop here.
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+          [ -s report.json ] || { echo "probe produced no report (exit $code)"; exit 1; }
           jq '{checkedAt,http,categories,crosscheck,incidents}' report.json
           jq -r '.findings[] | "[\(.severity)] \(.message)"' report.json
           {

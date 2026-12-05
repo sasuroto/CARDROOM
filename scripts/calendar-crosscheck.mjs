@@ -68,7 +68,7 @@ const season=now=>{const d=new Date(now);return d.getUTCMonth()>=6?d.getUTCFullY
 const getJson=async(url,headers,fetcher)=>{try{const r=await fetcher(url,{headers:{Accept:'application/json','User-Agent':'CARDROOM-watchdog/1.0 (+https://github.com/sasuroto/CARDROOM)',...headers},redirect:'error',signal:AbortSignal.timeout(30000)});return {status:r.status,body:r.status===200?await r.json():null}}catch{return {status:0,body:null}}};
 
 /** One request per league per run; a refusal or error leaves the league "not cross-checked". */
-export async function fetchSecondSource(now,days,{fetcher=fetch,token=process.env.FOOTBALL_DATA_TOKEN||''}={}){
+export async function fetchSecondSource(now,days,{fetcher=fetch,token=(process.env.FOOTBALL_DATA_TOKEN||'').trim()}={}){
  const other=[],covered=[],failed=[];
  for(const [league,code] of Object.entries(OPENLIGA)){
   const r=await getJson(`https://api.openligadb.de/getmatchdata/${code}/${season(now)}`,{},fetcher);
