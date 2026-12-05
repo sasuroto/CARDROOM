@@ -32,6 +32,14 @@ const assert=require('node:assert');
  // Midnight by Batumi: 20:30Z on the 4th is 00:30 on the 5th and belongs to the checked day.
  r=compare([S('1','Bayern Munich','Mainz','2026-12-04T20:30Z')],[],days,['bundesliga']);assert.strictEqual(r.findings.length,1);
 
+ // Live spellings seen on 05.12.2026: short names must not produce "missing on both sides" pairs.
+ {const L=(id,league,home,away,date)=>({id,league,home,away,date,statusName:'STATUS_SCHEDULED'}),F=(league,home,away,date)=>({league,home,away,date,status:'TIMED',source:'football-data.org'});
+  const site=[L('1','championship','Burnley','Preston North End','2026-12-06T12:00Z'),L('2','championship','Sheffield United','West Ham United','2026-12-05T20:00Z'),L('3','championship','Stoke City','Queens Park Rangers','2026-12-05T15:00Z'),L('4','laliga','Barcelona','Celta Vigo','2026-12-05T20:00Z'),L('5','primeira','Estrela','Gil Vicente','2026-12-06T15:30Z')];
+  const src=[F('championship','Burnley','Preston NE','2026-12-06T12:00:00Z'),F('championship','Sheffield Utd','West Ham','2026-12-05T20:00:00Z'),F('championship','Stoke','QPR','2026-12-05T15:00:00Z'),F('laliga','Barça','Celta','2026-12-05T20:00:00Z'),F('primeira','Amadora','Gil Vicente','2026-12-06T15:30:00Z')];
+  const x=compare(site,src,['2026-12-05','2026-12-06'],['championship','laliga','primeira']);assert.deepStrictEqual([x.findings,x.matched],[[],5]);
+  // The fallback needs the same kickoff: an unknown name at another time stays a warning, and two different fixtures at one time are not merged.
+  assert.deepStrictEqual(compare([site[2]],[F('championship','Stoke','QPR','2026-12-05T17:30:00Z')],['2026-12-05'],['championship']).findings.map(f=>f.severity),['warning','warning']);
+  assert.strictEqual(compare([L('9','epl','Arsenal','Chelsea','2026-12-05T15:00Z')],[F('epl','Everton','Fulham','2026-12-05T15:00:00Z')],['2026-12-05'],['epl']).findings.length,2);}
  // Fetching: season year from the date, no token → football-data.org is not called, errors leave leagues uncovered.
  const now=Date.parse('2026-12-05T12:00:00Z'),calls=[];
  const f=async(url,init)=>{calls.push([url,init.headers]);if(url.includes('/bl2/'))return {status:500,json:async()=>null};
