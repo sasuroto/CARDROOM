@@ -8,7 +8,7 @@ on:
   schedule:
     # Every 30 minutes: the script itself refreshes a league only after its saved hourly deadline,
     # so a half-hour tick keeps reports inside the 90-minute health threshold despite scheduler drift.
-    - cron: '7,37 * * * *'
+    - cron: '8,38 * * * *'
   workflow_dispatch:
 permissions:
   contents: read
