@@ -51,3 +51,6 @@ const assert=require('node:assert');
  assert.deepStrictEqual([c.matched,c.findings.length,c.notCovered],[1,0,['eredivisie','serieb']]);
  console.log('calendar-crosscheck: ok');
 })().catch(e=>{console.error(e);process.exit(1)});
+// The probe's command-line entry must start and finish with the cross-check wired in (no network needed: every request fails fast).
+{const {spawnSync}=require('node:child_process');const r=spawnSync(process.execPath,['scripts/pipeline-probe.mjs'],{env:{...process.env,CARDROOM_URL:'http://127.0.0.1:9',HTTPS_PROXY:'',https_proxy:''},encoding:'utf8',timeout:120000});
+ require('node:assert').ok([0,1].includes(r.status),'probe CLI exit '+r.status+' '+r.stderr.slice(0,300));const out=JSON.parse(r.stdout);require('node:assert').ok('crosscheck' in out.categories);}

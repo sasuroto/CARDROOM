@@ -5,7 +5,9 @@
 //   football-data.org — nine more competitions, only when FOOTBALL_DATA_TOKEN is set (free tier,
 //                       10 requests/minute). Attribution: "Football data provided by the Football-Data.org API".
 // Leagues with no permitted second source are listed as not cross-checked, never as confirmed.
-import {localDay,shiftDay} from './pipeline-probe.mjs';
+// Kept local on purpose: the probe loads this module while it is still starting, so importing back from it would deadlock.
+const localDay=v=>new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Tbilisi',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(v));
+const shiftDay=(day,n)=>new Date(Date.parse(day+'T12:00:00Z')+n*86400000).toISOString().slice(0,10);
 export const OPENLIGA={bundesliga:'bl1',bundesliga2:'bl2'};
 export const FOOTBALL_DATA={epl:'PL',ucl:'CL',championship:'ELC',laliga:'PD',seriea:'SA',ligue1:'FL1',eredivisie:'DED',primeira:'PPL'};
 const ALIAS={munchen:'munich',koln:'cologne',nurnberg:'nuremberg',monchengladbach:'gladbach',"m'gladbach":'gladbach',internazionale:'inter',sporting:'sporting',hertha:'hertha',athletic:'athletic',atletico:'atletico'};
