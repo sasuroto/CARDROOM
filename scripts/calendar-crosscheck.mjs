@@ -2,7 +2,7 @@
 // kickoff time, postponements and cancellations; it never writes to the site and never
 // substitutes the second source's data.
 //   OpenLigaDB        — Bundesliga, 2. Bundesliga. No key. ODbL 1.0, attribution: openligadb.de.
-//   football-data.org — nine more competitions, only when FOOTBALL_DATA_TOKEN is set (free tier,
+//   football-data.org — eight more competitions, only when FOOTBALL_DATA_TOKEN is set (free tier,
 //                       10 requests/minute). Attribution: "Football data provided by the Football-Data.org API".
 // Leagues with no permitted second source are listed as not cross-checked, never as confirmed.
 // Kept local on purpose: the probe loads this module while it is still starting, so importing back from it would deadlock.
