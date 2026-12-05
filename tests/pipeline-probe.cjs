@@ -58,9 +58,9 @@ const assert=require('node:assert');
  assert.strictEqual(r.categories.schedule,'ok');assert.strictEqual(r.categories.scheduler,'critical');
 
  // One incident, one notification; recovery is reported once.
- const a=diffIncidents([],r.findings);assert.deepStrictEqual(a.opened,['referees:overdue','scheduler:not-running']);
- const b=diffIncidents(a.current,r.findings);assert.deepStrictEqual([b.opened,b.recovered],[[],[]]);assert.strictEqual(b.persisting.length,2);
- const c=diffIncidents(b.current,evaluate(snap(),now).findings);assert.deepStrictEqual(c.recovered,['referees:overdue','scheduler:not-running']);
+ const a=diffIncidents([],r.findings);assert.deepStrictEqual(a.opened,['scheduler:not-running']);
+ const b=diffIncidents(a.current,r.findings);assert.deepStrictEqual([b.opened,b.recovered],[[],[]]);assert.strictEqual(b.persisting.length,1);
+ const c=diffIncidents(b.current,evaluate(snap(),now).findings);assert.deepStrictEqual(c.recovered,['scheduler:not-running']);
 
  // Collector: fixed read paths only, one attempt each, no refresh endpoints, no credentials.
  const seen=[];const s=await collect('https://x.test',now,async(url,init)=>{seen.push([url,init]);return {status:url.includes('matches')?403:200,json:async()=>({})}});

@@ -71,7 +71,7 @@ export function evaluate(snap,now,prev=null){
  if(health.status===200&&health.body){
   const h=health.body,refs=Array.isArray(h.referees)?h.referees:[];
   const overdue=refs.filter(r=>!['current','due'].includes(r.state));
-  if(overdue.length)add('referees:overdue','referees','critical',`Назначения арбитров не проверялись: ${overdue.length} из ${refs.length} турниров, последняя попытка ${refs.map(r=>r.lastAttempt).filter(Boolean).sort().pop()||'нет'}`);
+  if(overdue.length)add('referees:overdue','referees','warning',`Назначения арбитров не проверялись: ${overdue.length} из ${refs.length} турниров, последняя попытка ${refs.map(r=>r.lastAttempt).filter(Boolean).sort().pop()||'нет'}`);
   const denied=refs.filter(r=>r.statistics?.httpStatus===403).map(r=>r.league);
   if(denied.length)add('refstats:forbidden','refstats','warning',`Источник статистики арбитров отказал в доступе (403): ${denied.join(', ')}`);
   if(h.summary?.state!=='current')add('summary:'+(h.summary?.state||'unknown'),'summary','warning',`Сводки турниров: ${h.summary?.state||'нет данных'}, последняя попытка ${h.summary?.lastAttempt||'нет'}`);

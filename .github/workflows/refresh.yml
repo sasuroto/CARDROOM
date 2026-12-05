@@ -1,4 +1,4 @@
-# Hourly CARDROOM data refresh. Deterministic script, no model, no credentials: it calls the
+# CARDROOM data refresh (hourly per league). Deterministic script, no model, no credentials: it calls the
 # site's own fixed GET handlers in sequence and respects each league's saved deadline.
 # Replaces the paused chat automation "Обновление CARDROOM" — never run both at once.
 # A stopped, unconfirmed or failed pass ends red, so the run history shows it; the separate
@@ -6,11 +6,10 @@
 name: Data refresh
 on:
   schedule:
-    - cron: '7 * * * *'
+    # Every 30 minutes: the script itself refreshes a league only after its saved hourly deadline,
+    # so a half-hour tick keeps reports inside the 90-minute health threshold despite scheduler drift.
+    - cron: '7,37 * * * *'
   workflow_dispatch:
-  push:
-    branches: ['ops/pipeline-watchdog-20261205']
-    paths: ['scripts/refresh-pass.mjs', '.github/workflows/refresh.yml']
 permissions:
   contents: read
 concurrency:
