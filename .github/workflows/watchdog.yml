@@ -1,0 +1,78 @@
+# Independent dead-man check for the CARDROOM data pipeline. It runs on GitHub's scheduler, so it
+# still fires when the refresh automation, the chat or the owner's computer is off.
+# Read-only against the site (the same GET requests a visitor makes); it never refreshes data,
+# never sends credentials and never retries a refusal. One open issue per incident: opened when a
+# critical finding appears, commented only when the set of findings changes, closed on recovery.
+# GitHub only runs `schedule` from the default branch, and may delay or skip runs under load;
+# the Actions run history is the evidence that a scheduled run really happened.
+name: Pipeline watchdog
+on:
+  schedule:
+    - cron: '17 * * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+  issues: write
+concurrency:
+  group: pipeline-watchdog
+  cancel-in-progress: false
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TITLE: 'Watchdog: сбой конвейера данных CARDROOM'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Restore state from the open incident
+        run: |
+          set -euo pipefail
+          gh issue list --repo "$GITHUB_REPOSITORY" --state open --search "in:title \"$TITLE\"" --json number,body --jq '.[0] // empty' > issue.json
+          if [ -s issue.json ]; then
+            jq -r '.body' issue.json | sed -n 's/^<!-- state:\(.*\) -->$/\1/p' | tail -1 > state.json
+          fi
+          [ -s state.json ] || rm -f state.json
+      - name: Probe
+        id: probe
+        run: |
+          set -uo pipefail
+          PROBE_STATE=state.json node scripts/pipeline-probe.mjs > report.json
+          echo "code=$?" >> "$GITHUB_OUTPUT"
+          jq '{checkedAt,http,categories,incidents}' report.json
+          {
+            echo "### CARDROOM watchdog · $(jq -r .checkedAt report.json)"
+            jq -r '.categories | to_entries[] | "- \(.key): \(.value)"' report.json
+            jq -r '.findings[] | "- [\(.severity)] \(.message)"' report.json
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: One notification per incident
+        run: |
+          set -euo pipefail
+          number=$(jq -r '.number // empty' issue.json 2>/dev/null || true)
+          opened=$(jq '.incidents.opened | length' report.json)
+          recovered=$(jq '.incidents.recovered | length' report.json)
+          current=$(jq '.incidents.current | length' report.json)
+          {
+            echo "Проверка: $(jq -r .checkedAt report.json) · [журнал запуска]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID)"
+            echo
+            jq -r '.findings[] | select(.severity=="critical") | "- **\(.category)** — \(.message)"' report.json
+            echo
+            echo "Предупреждения:"
+            jq -r '.findings[] | select(.severity!="critical") | "- \(.category) — \(.message)"' report.json
+            echo
+            echo "<!-- state:$(jq -c . state.json) -->"
+          } > body.md
+          if [ -z "$number" ] && [ "$current" -gt 0 ]; then
+            gh issue create --repo "$GITHUB_REPOSITORY" --title "$TITLE" --body-file body.md
+          elif [ -n "$number" ] && [ "$current" -eq 0 ]; then
+            gh issue edit "$number" --repo "$GITHUB_REPOSITORY" --body-file body.md
+            gh issue close "$number" --repo "$GITHUB_REPOSITORY" --comment "Восстановлено: $(jq -r '.incidents.recovered | join(", ")' report.json)"
+          elif [ -n "$number" ]; then
+            gh issue edit "$number" --repo "$GITHUB_REPOSITORY" --body-file body.md
+            if [ "$opened" -gt 0 ] || [ "$recovered" -gt 0 ]; then
+              gh issue comment "$number" --repo "$GITHUB_REPOSITORY" --body "Изменение: новые — $(jq -r '.incidents.opened | join(", ")' report.json); восстановлены — $(jq -r '.incidents.recovered | join(", ")' report.json)"
+            fi
+          fi
