@@ -7,7 +7,7 @@ const assert=require('node:assert');
  for(const [a,b] of [['Borussia Dortmund','Borussia Mönchengladbach'],['Eintracht Frankfurt','Eintracht Braunschweig'],['Real Madrid','Real Sociedad'],['Manchester United','Newcastle United'],['FC Schalke 04','FC Augsburg']])assert.ok(!sameTeam(a,b),a+' !~ '+b);
  assert.deepStrictEqual(tokens('1. FC Köln'),['cologne']);
 
- const days=['2026-12-05','2026-12-06'];
+ const days=['2026-12-05','2026-12-06'],PRE=Date.parse('2026-12-05T08:00:00Z');
  const S=(id,home,away,date,o={})=>({id,league:'bundesliga',home,away,date,statusName:'STATUS_SCHEDULED',...o});
  const O=(home,away,date,status='SCHEDULED')=>({league:'bundesliga',home,away,date,status,source:'OpenLigaDB'});
  const ids=r=>r.findings.map(f=>f.id);
@@ -18,10 +18,18 @@ const assert=require('node:assert');
  r=compare([S('1','Bayern Munich','Mainz','2026-12-05T14:30Z')],[O('FC Bayern München','1. FSV Mainz 05','2026-12-08T19:30:00Z')],days,['bundesliga']);
  assert.deepStrictEqual(ids(r),['crosscheck:time:1']);assert.strictEqual(r.findings[0].severity,'critical');assert.match(r.findings[0].message,/05\.12, 18:30.*08\.12, 23:30/);
  // Cancellation known to one side only (football-data.org status vocabulary).
- r=compare([S('1','Arsenal','Chelsea','2026-12-05T15:00Z',{league:'epl'})],[{league:'epl',home:'Arsenal',away:'Chelsea',date:'2026-12-05T15:00:00Z',status:'POSTPONED',source:'football-data.org'}],days,['epl']);
- assert.deepStrictEqual(ids(r),['crosscheck:status:1']);
+ r=compare([S('1','Arsenal','Chelsea','2026-12-05T15:00Z',{league:'epl'})],[{league:'epl',home:'Arsenal',away:'Chelsea',date:'2026-12-05T15:00:00Z',status:'POSTPONED',source:'football-data.org'}],days,['epl'],PRE);
+ assert.deepStrictEqual(ids(r),['crosscheck:status:1']);assert.strictEqual(r.findings[0].severity,'critical');
  r=compare([S('1','Arsenal','Chelsea','2026-12-05T15:00Z',{league:'epl',statusName:'STATUS_POSTPONED'})],[{league:'epl',home:'Arsenal',away:'Chelsea',date:'2026-12-05T15:00:00Z',status:'POSTPONED',source:'football-data.org'}],days,['epl']);
  assert.deepStrictEqual(ids(r),[]);
+ // Live case, 06.12.2026: Heerenveen — Cambuur was stopped in play (flares on the pitch). The site showed a suspension,
+ // football-data.org still showed play. That is a warning about the match, never a calendar alarm and never an issue.
+ {const live=Date.parse('2026-12-06T13:05:00Z'),e=S('7','Heerenveen','SC Cambuur','2026-12-06T11:15Z',{league:'eredivisie',state:'in',statusName:'STATUS_SUSPENDED'}),o={league:'eredivisie',home:'Heerenveen',away:'Cambuur',date:'2026-12-06T11:15:00Z',status:'IN_PLAY',source:'football-data.org'};
+  const x=compare([e],[o],days,['eredivisie'],live);assert.deepStrictEqual(x.findings.map(f=>[f.id,f.severity]),[['crosscheck:interrupted:7','warning']]);assert.match(x.findings[0].message,/прерван/);
+  // Same labels before kickoff would be a real calendar discrepancy.
+  assert.deepStrictEqual(compare([{...e,state:'pre'}],[{...o,status:'TIMED'}],days,['eredivisie'],Date.parse('2026-12-06T08:00:00Z')).findings.map(f=>f.severity),['critical']);
+  // Abandoned after kickoff on the source side only is also an in-play interruption.
+  assert.deepStrictEqual(compare([{...e,statusName:'STATUS_SECOND_HALF'}],[{...o,status:'SUSPENDED'}],days,['eredivisie'],live).findings.map(f=>f.severity),['warning']);}
  // Home and away swapped.
  r=compare([S('1','Mainz','Bayern Munich','2026-12-05T14:30Z')],[O('FC Bayern München','1. FSV Mainz 05','2026-12-05T14:30:00Z')],days,['bundesliga']);
  assert.deepStrictEqual(ids(r),['crosscheck:home-away:1']);

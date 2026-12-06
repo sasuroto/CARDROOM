@@ -35,7 +35,7 @@ const OFF=/POSTPONED|CANCEL|ABANDON|SUSPEND/i;
  * @param days  Tbilisi days being checked
  * @param covered league ids the second source actually answered for
  */
-export function compare(site,other,days,covered){
+export function compare(site,other,days,covered,now=Date.now()){
  const findings=[],add=(id,severity,message)=>findings.push({id,category:'crosscheck',severity,message});
  let matched=0;
  for(const league of covered){
@@ -50,7 +50,14 @@ export function compare(site,other,days,covered){
     // A confidently matched pair with a different kickoff is the reliable signal: a reschedule one side has not picked up.
     if(diff>=10)add(`crosscheck:time:${e.id}`,'critical',`${label}: на сайте ${hhmm(e.date)}, у ${o.source} ${hhmm(o.date)} (по Батуми)`);
     const offSite=OFF.test(String(e.statusName)),offOther=OFF.test(String(o.status));
-    if(offSite!==offOther)add(`crosscheck:status:${e.id}`,'critical',`${label}: ${offOther?`${o.source} отмечает перенос или отмену (${o.status}), сайт — нет`:`сайт отмечает перенос или отмену, ${o.source} — нет`}`);
+    if(offSite!==offOther){
+     // Before kickoff a one-sided postponement or cancellation is a calendar error on one side: alarm.
+     // After kickoff it is a match interrupted in play (crowd trouble, weather, floodlights): the sources simply
+     // label the pause differently. That is information about the match, not a calendar failure: a warning only.
+     const started=Date.parse(e.date)<=now||e.state==='in'||e.state==='post'||/IN_PLAY|PAUSED|LIVE|FINISHED/i.test(String(o.status));
+     if(started)add(`crosscheck:interrupted:${e.id}`,'warning',`${label}: матч прерван или приостановлен по ходу игры (сайт: ${e.statusName||'нет'}, ${o.source}: ${o.status||'нет'})`);
+     else add(`crosscheck:status:${e.id}`,'critical',`${label}: ${offOther?`${o.source} отмечает перенос или отмену (${o.status}), сайт — нет`:`сайт отмечает перенос или отмену, ${o.source} — нет`}`);
+    }
     continue;
    }
    const flip=theirs.find(o=>swapped(e,o)&&Math.abs(Date.parse(e.date)-Date.parse(o.date))<36*3600000);
@@ -87,7 +94,7 @@ export async function fetchSecondSource(now,days,{fetcher=fetch,token=(process.e
 
 export async function crosscheck(snap,now,options){
  const days=[snap.today,shiftDay(snap.today,1)],site=days.flatMap(d=>snap.paths[`/api/matches?date=${d}&league=all`]?.body?.events||[]);
- const src=await fetchSecondSource(now,days,options),result=compare(site,src.other,days,src.covered);
+ const src=await fetchSecondSource(now,days,options),result=compare(site,src.other,days,src.covered,now);
  const leagues=[...new Set(site.map(e=>e.league))];
  return {...result,covered:src.covered,failed:src.failed,notCovered:leagues.filter(l=>!src.covered.includes(l)),footballData:src.tokenPresent?'on':'off (нет FOOTBALL_DATA_TOKEN)'};
 }
