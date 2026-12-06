@@ -30,6 +30,10 @@ const assert=require('node:assert');
   assert.deepStrictEqual(compare([{...e,state:'pre'}],[{...o,status:'TIMED'}],days,['eredivisie'],Date.parse('2026-12-06T08:00:00Z')).findings.map(f=>f.severity),['critical']);
   // Abandoned after kickoff on the source side only is also an in-play interruption.
   assert.deepStrictEqual(compare([{...e,statusName:'STATUS_SECOND_HALF'}],[{...o,status:'SUSPENDED'}],days,['eredivisie'],live).findings.map(f=>f.severity),['warning']);}
+ // Live case, 06.12.2026: ADO Den Haag — Excelsior was called off; football-data.org showed POSTPONED with a placeholder
+ // date while the site still showed the original kickoff. One finding (the status), not a second one about the time.
+ {const x=compare([S('8','ADO Den Haag','Excelsior','2026-12-06T15:45Z',{league:'eredivisie',state:'pre'})],[{league:'eredivisie',home:'ADO Den Haag',away:'Excelsior',date:'2026-12-06T00:00:00Z',status:'POSTPONED',source:'football-data.org'}],days,['eredivisie'],Date.parse('2026-12-06T14:10:00Z'));
+  assert.deepStrictEqual(x.findings.map(f=>[f.id,f.severity]),[['crosscheck:status:8','critical']]);}
  // Home and away swapped.
  r=compare([S('1','Mainz','Bayern Munich','2026-12-05T14:30Z')],[O('FC Bayern München','1. FSV Mainz 05','2026-12-05T14:30:00Z')],days,['bundesliga']);
  assert.deepStrictEqual(ids(r),['crosscheck:home-away:1']);

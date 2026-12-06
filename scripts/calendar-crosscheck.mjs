@@ -48,7 +48,8 @@ export function compare(site,other,days,covered,now=Date.now()){
     used.add(o);matched++;
     const diff=Math.abs(Date.parse(e.date)-Date.parse(o.date))/60000,label=`${league}: ${e.home} — ${e.away}`;
     // A confidently matched pair with a different kickoff is the reliable signal: a reschedule one side has not picked up.
-    if(diff>=10)add(`crosscheck:time:${e.id}`,'critical',`${label}: на сайте ${hhmm(e.date)}, у ${o.source} ${hhmm(o.date)} (по Батуми)`);
+    // A postponed or cancelled fixture carries a placeholder date on some sources: the status finding below says it all.
+    if(diff>=10&&!OFF.test(String(e.statusName))&&!OFF.test(String(o.status)))add(`crosscheck:time:${e.id}`,'critical',`${label}: на сайте ${hhmm(e.date)}, у ${o.source} ${hhmm(o.date)} (по Батуми)`);
     const offSite=OFF.test(String(e.statusName)),offOther=OFF.test(String(o.status));
     if(offSite!==offOther){
      // Before kickoff a one-sided postponement or cancellation is a calendar error on one side: alarm.
