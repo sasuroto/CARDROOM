@@ -10,8 +10,8 @@ const localDay=v=>new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Tbilisi',year:
 const shiftDay=(day,n)=>new Date(Date.parse(day+'T12:00:00Z')+n*86400000).toISOString().slice(0,10);
 export const OPENLIGA={bundesliga:'bl1',bundesliga2:'bl2'};
 export const FOOTBALL_DATA={epl:'PL',ucl:'CL',championship:'ELC',laliga:'PD',seriea:'SA',ligue1:'FL1',eredivisie:'DED',primeira:'PPL'};
-const ALIAS={utd:'united',barca:'barcelona',munchen:'munich',koln:'cologne',nurnberg:'nuremberg',monchengladbach:'gladbach',"m'gladbach":'gladbach',internazionale:'inter',sporting:'sporting',hertha:'hertha',athletic:'athletic',atletico:'atletico'};
-const NOISE=new Set(['fc','cf','sc','sv','ssc','ac','as','afc','rb','vfb','vfl','tsg','tsv','fsv','spvgg','sg','bsc','rc','ud','cd','sd','rcd','ca','club','de','del','la','le','los','und','the','calcio','football','futbol']);
+const ALIAS={utd:'united',shaktar:'shakhtar',barca:'barcelona',munchen:'munich',koln:'cologne',nurnberg:'nuremberg',monchengladbach:'gladbach',"m'gladbach":'gladbach',internazionale:'inter',sporting:'sporting',hertha:'hertha',athletic:'athletic',atletico:'atletico'};
+const NOISE=new Set(['fc','cf','sc','sl','sv','ssc','ac','as','afc','rb','vfb','vfl','tsg','tsv','fsv','spvgg','sg','bsc','rc','ud','cd','sd','rcd','ca','club','de','del','la','le','los','und','the','calcio','football','futbol']);
 /** Accent-free team words without legal-form noise and numbers: "1. FC Köln" and "FC Cologne" both become ["cologne"]. */
 export function tokens(name){
  const all=String(name||'').replace(/ß/g,'ss').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9' ]+/g,' ').split(/\s+/).filter(Boolean).map(t=>ALIAS[t]||t);
