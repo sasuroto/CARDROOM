@@ -51,7 +51,9 @@ const assert=require('node:assert');
   const x=compare(site,src,['2026-12-05','2026-12-06'],['championship','laliga','primeira']);assert.deepStrictEqual([x.findings,x.matched],[[],5]);
   // The fallback needs the same kickoff: an unknown name at another time stays a warning, and two different fixtures at one time are not merged.
   assert.deepStrictEqual(compare([site[2]],[F('championship','Stoke','QPR','2026-12-05T17:30:00Z')],['2026-12-05'],['championship']).findings.map(f=>f.severity),['warning','warning']);
-  assert.strictEqual(compare([L('9','epl','Arsenal','Chelsea','2026-12-05T15:00Z')],[F('epl','Everton','Fulham','2026-12-05T15:00:00Z')],['2026-12-05'],['epl']).findings.length,2);}
+  assert.strictEqual(compare([L('9','epl','Arsenal','Chelsea','2026-12-05T15:00Z')],[F('epl','Everton','Fulham','2026-12-05T15:00:00Z')],['2026-12-05'],['epl']).findings.length,2);
+  // Live spellings seen on 07.12.2026 (football-data.org short names in the Champions League).
+  assert.deepStrictEqual(compare([L('10','ucl','Slovan Bratislava','Shakhtar Donetsk','2026-12-09T17:45Z'),L('11','ucl','Benfica','Slovan Bratislava','2026-12-09T20:00Z')],[F('ucl','Sl. Bratislava','Shaktar','2026-12-09T17:45:00Z'),F('ucl','SL Benfica','Sl. Bratislava','2026-12-09T20:00:00Z')],['2026-12-09'],['ucl']).findings,[]);}
  // Fetching: season year from the date, no token → football-data.org is not called, errors leave leagues uncovered.
  const now=Date.parse('2026-12-05T12:00:00Z'),calls=[];
  const f=async(url,init)=>{calls.push([url,init.headers]);if(url.includes('/bl2/'))return {status:500,json:async()=>null};
