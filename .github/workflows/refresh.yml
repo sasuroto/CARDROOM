@@ -27,7 +27,7 @@ jobs:
       - name: Refresh pass
         run: |
           set -uo pipefail
-          node scripts/refresh-pass.mjs > pass.json; code=$?
+          node scripts/refresh-pass.mjs > pass.json && code=0 || code=$?
           cat pass.json
           {
             echo "### Обновление CARDROOM · $(jq -r .startedAt pass.json)"
